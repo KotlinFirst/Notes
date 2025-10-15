@@ -2,7 +2,9 @@
 
 package com.example.notes.presentation.screens.editing
 
-import android.content.Context
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,15 +29,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.notes.presentation.screens.editing.EditNoteCommand.InputContent
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.notes.presentation.screens.composablefun.Content
 import com.example.notes.presentation.screens.editing.EditNoteCommand.InputTitle
+import com.example.notes.presentation.ui.theme.CustomIcons
 import com.example.notes.presentation.utils.DateFormatter
 
 //@Preview
@@ -43,14 +44,21 @@ import com.example.notes.presentation.utils.DateFormatter
 fun EditNoteScreen(
     modifier: Modifier = Modifier,
     noteId: Int,
-    context: Context = LocalContext.current.applicationContext,
-    viewModel: EditNoteViewModel = viewModel {
-        EditNoteViewModel(noteId = noteId, context)
-    },
+    viewModel: EditNoteViewModel = hiltViewModel(
+        creationCallback = { factory: EditNoteViewModel.Factory ->
+            factory.create(noteId)
+        }
+    ),
     onFinished: () -> Unit,
 ) {
     val state = viewModel.state.collectAsState()
     val currentState = state.value
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(), onResult = { uri ->
+            uri?.let { viewModel.processCommand(EditNoteCommand.AddImage(uri)) }
+        }
+    )
 
 
     when (currentState) {
@@ -73,6 +81,16 @@ fun EditNoteScreen(
                             actionIconContentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         actions = {
+                            Icon(
+                                modifier = Modifier
+                                    .padding(16.dp)
+                                    .clickable {
+                                        imagePicker.launch("image/*")
+                                    },
+                                imageVector = CustomIcons.AddPhoto,
+                                contentDescription = "Add image from gallery",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
                             Icon(
                                 modifier = Modifier
                                     .padding(end = 16.dp)
@@ -122,7 +140,6 @@ fun EditNoteScreen(
                         ),
                         placeholder = {
                             Text(
-
                                 text = "Title",
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
@@ -136,33 +153,21 @@ fun EditNoteScreen(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextField(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp)
-                            .weight(1f),
-                        value = currentState.note.content,
-                        onValueChange = {
-                            viewModel.processCommand(InputContent(it))
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                        ),
-                        textStyle = TextStyle(
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        placeholder = {
-                            Text(
-                                text = "Note something down",
-                                fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
-                            )
+                    Content(
+                        modifier = Modifier.weight(1f),
+                        content = currentState.note.content,
+                        onDeleteImageClick = {
+                            viewModel.processCommand(EditNoteCommand.DeleteImage(it) )
+                        Log.d("delete image","editNoteScreen")
+                                             },
+                        onTextChanged = {index,content->
+                            viewModel.processCommand(EditNoteCommand.InputContent(
+                                content = content,
+                                index = index
+                            ))
                         }
                     )
+
                     Button(
                         modifier = Modifier
                             .padding(horizontal = 24.dp)
@@ -185,7 +190,6 @@ fun EditNoteScreen(
                         )
                     }
                 }
-
             }
         }
 
